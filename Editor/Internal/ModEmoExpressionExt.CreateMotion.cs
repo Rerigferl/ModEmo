@@ -126,7 +126,6 @@ partial class ModEmoExpressionExt
         public MotionBuilder GetResult()
         {
             var tree = root;
-            Print(tree);
             foreach (var disposable in disposables.AsSpan())
                 disposable.Dispose();
             disposables.Clear();
@@ -185,30 +184,6 @@ partial class ModEmoExpressionExt
                 return tree.Children[0].Motion;
 
             return root;
-        }
-
-        private static void Print(DirectBlendTreeBuilder dbt)
-        {
-            var sb = new StringBuilder();
-            Recurse(sb, 0, dbt);
-            void Recurse(StringBuilder sb, int indent, MotionBuilder motion)
-            {
-                sb.Append(' ', indent);
-
-                sb.Append($"{motion.Name}({motion.GetType().Name})");
-
-                if (motion is BlendTreeBuilder bt)
-                {
-                    foreach(var x in bt.Children)
-                    {
-                        Recurse(sb, indent + 2, x.Motion);
-                    }
-                }
-                else
-                {
-                    sb.AppendLine();
-                }
-            }
         }
     }
 
@@ -380,7 +355,7 @@ partial class ModEmoExpressionExt
 
                 foreach (var time in timesMap.OrderBy(x => x))
                 {
-                    var anim = tree.AddAnimationClip($"{tree.Name} (Frame {time:F3})").Motion;
+                    var anim = tree.AddAnimationClip($"{tree.Name} (Frame {time:F3})").WithThreshold(time).Motion;
                     foreach (var binding in bindings)
                     {
                         if (clip.Evaluate(binding, time) is { } value)

@@ -47,7 +47,7 @@ internal sealed class ExpressionPreview : IRenderFilter
     private readonly static PropCache<int, GameObject?> SelectionCache = new("numeira.mod-emo.expression-preview.selection-cache", (context, _) => context.Observe(SelectionMonitor.Active, x => x, (x, y) => x == y), (x, y) => x == y);
     private static PropCache<ModEmo, IPreviewable?> SelectedExpression { get; } = new("numeira.mod-emo.expression-preview.selected-expression", (context, component) =>
     {
-        var active = SelectionCache.Get(context, 0);
+        var active = context.Observe(SelectionMonitor.Active, x => x, (x, y) => x == y);// SelectionCache.Get(context, 0);
         if (active != null && active.GetComponentInParent<IPreviewable>() is { } expression)
             return expression;
 
@@ -58,7 +58,7 @@ internal sealed class ExpressionPreview : IRenderFilter
         }
 
         return null;
-    }, (x, y) => x == y);
+    }, (x, y) => x?.GameObject == y?.GameObject);
 
     public ImmutableList<RenderGroup> GetTargetGroups(ComputeContext context)
     {
