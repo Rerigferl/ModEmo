@@ -79,6 +79,10 @@ internal sealed partial class ModEmoPluginDefinition : Plugin<ModEmoPluginDefini
 
             if (context.PlatformProvider.QualifiedName == WellKnownPlatforms.VRChatAvatar30)
             {
+                builder.Parameters
+                    .AddFloat("GestureLeft", 0)
+                    .AddFloat("GestureRight", 0);
+
                 GestureWeightSmootherGenerator.Generate(context, builder);
             }
             else
@@ -87,6 +91,7 @@ internal sealed partial class ModEmoPluginDefinition : Plugin<ModEmoPluginDefini
             }
 
             ExpressionControllerGenerator.Generate(context, builder);
+            BlinkGenerator.GenerateBlinkController(context, builder);
             BlendShapeControllerGenerator.Generate(context, builder);
             BlendShapeControllerGenerator.GenerateBlendshapeSyncController(context, builder);
             MenuGenerator.Generate(context, builder);
@@ -118,6 +123,7 @@ internal sealed partial class ModEmoPluginDefinition : Plugin<ModEmoPluginDefini
                     defaultValue = x.Value,
                     localOnly = x.IsLocal,
                     saved = x.Saved,
+                    hasExplicitDefaultValue = true,
                     syncType = x.SyncType switch
                     {
                         AnimatorParameterType.Int => ParameterSyncType.Int,

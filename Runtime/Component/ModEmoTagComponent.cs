@@ -4,7 +4,7 @@
     {
         internal const string ComponentMenuPrefix = "ModEmo/ModEmo ";
 
-        protected abstract void CalculateContentHash(ref HashCode hashCode);
+        protected virtual void CalculateContentHash(ref HashCode hashCode) { }
 
         void IModEmoComponent.CalculateContentHash(ref HashCode hashCode) => CalculateContentHash(ref hashCode);
     }
@@ -14,6 +14,11 @@
         public string Name = "";
 
         protected virtual string GetName() => Name;
+
+        protected override void CalculateContentHash(ref HashCode hashCode)
+        {
+            hashCode.Add((this as IModEmoNamedComponent).Name);
+        }
 
         string IModEmoNamedComponent.Name
         {
@@ -35,6 +40,6 @@
         public Component Component => (this as Component)!;
         public GameObject GameObject => Component.gameObject;
 
-        public void CalculateContentHash(ref HashCode hashCode);
+        public void CalculateContentHash(ref HashCode hashCode) { }
     }
 }

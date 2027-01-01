@@ -22,6 +22,8 @@ internal static class BlendShapeControllerGenerator
 
         var facePath = data.Face.gameObject.AvatarRootPath();
 
+        var bitBuffer = (stackalloc int[32]);
+
         foreach (var blendShape in data.FaceInfo.BlendShapes)
         {
             var name = blendShape.Name;
@@ -31,47 +33,33 @@ internal static class BlendShapeControllerGenerator
 
             var min = new AnimationClipBuilder() { Name = $"{name} Min" };
             var max = new AnimationClipBuilder() { Name = $"{name} Max" };
-            //var @default = new AnimationClipBuilder() { Name = $"{name} Default" };
+            var @default = new AnimationClipBuilder() { Name = $"{name} Default" };
             var propertyName = $"blendShape.{name}";
 
             min.Add(new EditorCurveBinding() { path = facePath, propertyName = propertyName, type = typeof(SkinnedMeshRenderer) }, 0, 0);
             max.Add(new EditorCurveBinding() { path = facePath, propertyName = propertyName, type = typeof(SkinnedMeshRenderer) }, 0, blendShape.Max);
-            //@default.Add(new() { path = facePath, propertyName = propertyName, type = typeof(SkinnedMeshRenderer) }, 0, blendShape.Value);
+
+            @default.Add(new() { path = facePath, propertyName = propertyName, type = typeof(SkinnedMeshRenderer) }, 0, blendShape.Value);
 
             var paramNameBase = $"{ParameterNames.Internal.BlendShapes.Prefix}{name}";
 
-            BlendTreeBuilder parent;
-
-            if (usageInfo.UseControlGate == false)
-            {
-                var overrideTree = blendTree.AddBlendTree("Override").Motion;
-                overrideTree.BlendParameter = $"{paramNameBase}/Override";
-                animatorController.Parameters.AddFloat(overrideTree.BlendParameter);
-
-                overrideTree.Append(min, threshold: float.Epsilon);
-                overrideTree.Append(max, threshold: 1);
-                continue;
-            }
+            BlendTreeBuilder parent = blendTree.AddDirectBlendTree($"{name}");
+            float nextThreshold = 0;
 
             if (usageInfo.UseEnableGate)
             {
-                var enableSwitch = blendTree.AddBlendTree($"{name}").Motion;
+                var enableSwitch = parent.AddBlendTree($"Enable").WithThreshold(nextThreshold).Motion;
                 enableSwitch.BlendParameter = $"{paramNameBase}/Enable";
                 enableSwitch.Append(data.BlankClip, threshold: 0);
                 parent = enableSwitch;
+                nextThreshold = 1;
 
                 animatorController.Parameters.AddFloat(enableSwitch.BlendParameter, 1);
             }
-            else
-            {
-                parent = blendTree;
-            }
-
-            float nextThreshold;
 
             if (usageInfo.UseOverrideGate)
             {
-                var overrideTree = parent.AddBlendTree("Override").WithThreshold(1).Motion;
+                var overrideTree = parent.AddBlendTree("Override").WithThreshold(nextThreshold).Motion;
                 overrideTree.BlendParameter = $"{paramNameBase}/Override";
                 parent = overrideTree;
                 animatorController.Parameters.AddFloat(overrideTree.BlendParameter);
@@ -80,30 +68,44 @@ internal static class BlendShapeControllerGenerator
                 overrideTree.Append(max, threshold: 1);
                 nextThreshold = 0;
             }
-            else
-            {
-                nextThreshold = 1;
-            }
 
             if (usageInfo.UseCancelGate)
             {
-                var cancelTree = parent.AddBlendTree("Cancel").WithThreshold(nextThreshold).Motion;
-                cancelTree.BlendParameter = $"{paramNameBase}/Cancel";
+                var layerIndex = usageInfo.CancelGateLayers.PopIndex(bitBuffer);
+                for (int i = 0; i < layerIndex.Length; i++)
+                {
+                    var cancelTree = parent.AddBlendTree("Cancel").WithThreshold(nextThreshold).Motion;
+                    cancelTree.BlendParameter = $"{paramNameBase}/Cancel/{layerIndex[i]}";
 
-                cancelTree.Append(min, threshold: 1);
+                    cancelTree.Append(min, threshold: 1);
 
-                parent = cancelTree;
-                animatorController.Parameters.AddFloat(cancelTree.BlendParameter);
-                nextThreshold = 0;
+                    parent = cancelTree;
+                    animatorController.Parameters.AddFloat(cancelTree.BlendParameter);
+                    nextThreshold = 0;
+                }
             }
 
-            var controlTree = parent.AddBlendTree("Control").WithThreshold(nextThreshold).Motion;
-            controlTree.BlendParameter = $"{paramNameBase}/Value";
+            if (usageInfo.UseControlGate)
+            {
+                var layerIndex = usageInfo.ControlGateLayers.PopIndex(bitBuffer);
+                for (int i = 0; i < layerIndex.Length; i++)
+                {
+                    var controlTree = parent.AddBlendTree("Control").WithThreshold(nextThreshold).Motion;
+                    controlTree.BlendParameter = $"{paramNameBase}/Value/{layerIndex[i]}";
 
-            controlTree.Append(min, threshold: 0);
-            controlTree.Append(max, threshold: 1);
+                    controlTree.Append(max, threshold: 1);
 
-            animatorController.Parameters.AddFloat(controlTree.BlendParameter);
+                    parent = controlTree;
+                    animatorController.Parameters.AddFloat(controlTree.BlendParameter);
+                    nextThreshold = 0;
+                }
+
+                parent.Append(min, nextThreshold);
+            }
+            else
+            {
+                parent.Append(@default, nextThreshold);
+            }
         }
     }
 

@@ -30,12 +30,7 @@ internal sealed class FaceInfo
         for (int i  = 0; i < count; i++)
         {
             var name = mesh.GetBlendShapeName(i);
-            bool isMarkerBlendshape = component.Settings.MarkerDetectMode switch
-            {
-                MarkerBlendShapeDetectMode.ByName => component.Settings.SeparatorStringRegEx.IsMatch(name),
-                MarkerBlendShapeDetectMode.ByVertex => UnsafeMeshUtils.IsMarkerBlendShape(mesh, i, component.Settings.MarkerBlendshapeVertexCountThreshold, component.Settings.MarkerBlendshapeThreshold) && !IsReservedBlendShape(name),
-                _ => false,
-            };
+            bool isMarkerBlendshape = component.Settings.SeparatorStringRegEx.IsMatch(name);
 
             if (isMarkerBlendshape)
             {
@@ -63,6 +58,41 @@ internal sealed class FaceInfo
     private bool IsReservedBlendShape(string name)
     {
         return name.StartsWith("vrc.", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public string? RegisterControlBlendshape(string name, BlendshapeControlType type, int layer = 0)
+    {
+        if (!this.BlendshapeMap.TryGetValue(name, out var info))
+            return null;
+
+        if (type is BlendshapeControlType.Normal)
+        {
+            info.UsageInfo.ControlGateLayers[layer] = true;
+        }
+        else if (type is BlendshapeControlType.Cancel)
+        {
+            info.UsageInfo.CancelGateLayers[layer] = true;
+        }
+
+        DefaultInterpolatedStringHandler handler = new(0, 0, null, stackalloc char[128]);
+        handler.AppendLiteral(ParameterNames.Internal.BlendShapes.Prefix);
+        handler.AppendFormatted(name);
+
+        handler.AppendLiteral("/");
+        handler.AppendFormatted(type switch
+        {
+            BlendshapeControlType.Normal => "Value",
+            BlendshapeControlType.Cancel => "Cancel",
+            _ => "",
+        });
+        handler.AppendLiteral("/");
+        handler.AppendFormatted(layer);
+
+        var result = handler.ToStringAndClear();
+
+        Debug.Log($"[ModEmo] Register control blendshape: {name} -> {result}");
+
+        return result;
     }
 
     public sealed class BlendshapeInfo
@@ -101,12 +131,15 @@ internal sealed class FaceInfo
 
         public struct BlendshapeUsageInfo
         {
-            public bool UseCancelGate;
+            public readonly bool UseCancelGate => !CancelGateLayers.IsDefault;
             public bool UseEnableGate;
-            public bool UseControlGate;
+            public readonly bool UseControlGate => !ControlGateLayers.IsDefault;
             public bool UseOverrideGate;
 
-            public readonly bool AllowControl => UseControlGate || UseOverrideGate;
+            public BitFlags<uint> CancelGateLayers;
+            public BitFlags<uint> ControlGateLayers;
+
+            public readonly bool AllowControl => UseControlGate || UseOverrideGate || UseCancelGate;
         }
     }
 }

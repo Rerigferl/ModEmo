@@ -3,25 +3,22 @@
 namespace Numeira
 {
     [AddComponentMenu(ComponentMenuPrefix + "Expression Pattern")]
-    internal sealed class ModEmoExpressionPattern : ModEmoExpressionFolder, IModEmoExpressionPattern
+    internal sealed class ModEmoExpressionPattern : ModEmoExpressionFolder, IModEmoExpressionPattern, IPreviewable
     {
-        public IEnumerable<BlendShape> GetBlendShapes() => this.GetComponentsInDirectChildren<IModEmoBlendShapeProvider>(includeSelf: true).Where(x => !x.GameObject.GetComponents<IModEmoExpression>().Where(x => x is not IModEmoExpressionPattern).Any()).SelectMany(x => x.GetBlendShapes());
-
         ExpressionMode IModEmoExpression.Mode => ExpressionMode.Default;
+
+        public int LayerIndex => 0;
 
         protected override void CalculateContentHash(ref HashCode hashCode)
         {
             hashCode.Add((this as IModEmoExpression).Name.GetFarmHash64());
-            foreach (var x in this.GetComponentsInDirectChildren<IModEmoBlendShapeProvider>(includeSelf: true))
-            {
-                x.CalculateContentHash(ref hashCode);
-            }
             base.CalculateContentHash(ref hashCode);
         }
     }
 
-    internal interface IModEmoExpressionPattern : IModEmoExpression, IModEmoExpressionFolder
+    internal interface IModEmoExpressionPattern : IModEmoExpression, IModEmoExpressionFolder, ISubComponent<IModEmoExpressionPattern>, ISubComponentOrder
     {
+        //SubComponentOrder ISubComponentOrder.SubComponentOrder => SubComponentOrder.Descending;
     }
 
 #if UNITY_EDITOR

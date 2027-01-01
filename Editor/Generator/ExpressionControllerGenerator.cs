@@ -25,7 +25,6 @@ internal static class ExpressionControllerGenerator
         GenerateMouthMorphCancellar(context, animatorController);
         GenerateExpressionSelector(context, animatorController, expressions);
         GenerateExpressionLayer(context, animatorController, expressions);
-        GenerateBlinkController(context, animatorController);
     }
 
     private static void GenerateIndexSelectorStates(BuildContext context, AnimatorControllerBuilder animatorController, List<ExpressionData> expressions)
@@ -79,11 +78,11 @@ internal static class ExpressionControllerGenerator
 
 
                 var fallback = new AnimationClipBuilder() { Name = "Fallback" };
-                fallback.AddAnimatedParameter($"{ParameterNames.Expression.Index}/{id}", 0, 0);
+                fallback.AddAnimatedParameter($"{ParameterNames.Internal.Expression.ConditionPrefix}{id}", 0, 0);
 
                 var expressionAnimation = new AnimationClipBuilder() { Name = expression.Name };
-                expressionAnimation.AddAnimatedParameter($"{ParameterNames.Expression.Index}/{id}", 0, 1);
-                animatorController.Parameters.AddFloat($"{ParameterNames.Expression.Index}/{id}", 0);
+                expressionAnimation.AddAnimatedParameter($"{ParameterNames.Internal.Expression.ConditionPrefix}{id}", 0, 1);
+                animatorController.Parameters.AddFloat($"{ParameterNames.Internal.Expression.ConditionPrefix}{id}", 0);
                 foreach (var conditionGroup in expression.Conditions)
                 {
                     float? lastValue = null;
@@ -123,7 +122,7 @@ internal static class ExpressionControllerGenerator
                     continue;
 
                 var tree = preserve.AddBlendTree(expression.Expression.Name).Motion;
-                tree.BlendParameter = $"{ParameterNames.Expression.Index}/{expression.Id}";
+                tree.BlendParameter = $"{ParameterNames.Internal.Expression.ConditionPrefix}{expression.Id}";
 
                 tree.AddAnimationClip("0").Motion.AddAnimatedParameter(tree.BlendParameter, 0, 0);
                 tree.AddAnimationClip("1").Motion.AddAnimatedParameter(tree.BlendParameter, 0, 1);
@@ -168,9 +167,9 @@ internal static class ExpressionControllerGenerator
                     t.AddCondition(AnimatorConditionMode.Greater, ParameterNames.Expression.Pattern, expData.PatternIndex - Epsilon);
                     for (int i2 = 1; i2 < array.Length; i2++)
                     {
-                        t.AddCondition(AnimatorConditionMode.Less, $"{ParameterNames.Expression.Index}/{array[i2].Id}", 1);
+                        t.AddCondition(AnimatorConditionMode.Less, $"{ParameterNames.Internal.Expression.ConditionPrefix}{array[i2].Id}", 1);
 
-                        state.AddExitTransition().AddCondition(AnimatorConditionMode.Greater, $"{ParameterNames.Expression.Index}/{array[i2].Id}", 0);
+                        state.AddExitTransition().AddCondition(AnimatorConditionMode.Greater, $"{ParameterNames.Internal.Expression.ConditionPrefix}{array[i2].Id}", 0);
 
                         state.AddExitTransition().AddCondition(AnimatorConditionMode.Greater, ParameterNames.Expression.Pattern, expData.PatternIndex);
                         state.AddExitTransition().AddCondition(AnimatorConditionMode.Less, ParameterNames.Expression.Pattern, expData.PatternIndex);
@@ -183,24 +182,24 @@ internal static class ExpressionControllerGenerator
                 else
                 {
 
-                    defaultExpState?.AddExitTransition().AddCondition(AnimatorConditionMode.Greater, $"{ParameterNames.Expression.Index}/{expData.Id}", 0);
+                    defaultExpState?.AddExitTransition().AddCondition(AnimatorConditionMode.Greater, $"{ParameterNames.Internal.Expression.ConditionPrefix}{expData.Id}", 0);
 
                     var t = idle.AddTransition(state)
                         .AddCondition(AnimatorConditionMode.Less, ParameterNames.Expression.Pattern, expData.PatternIndex + Epsilon)
                         .AddCondition(AnimatorConditionMode.Greater, ParameterNames.Expression.Pattern, expData.PatternIndex - Epsilon)
-                        .AddCondition(AnimatorConditionMode.Greater, $"{ParameterNames.Expression.Index}/{expData.Id}", 0);
+                        .AddCondition(AnimatorConditionMode.Greater, $"{ParameterNames.Internal.Expression.ConditionPrefix}{expData.Id}", 0);
 
                     t.AddCondition(AnimatorConditionMode.Greater, ParameterNames.IsLocal, 0);
 
-                    state.AddExitTransition().AddCondition(AnimatorConditionMode.Less, $"{ParameterNames.Expression.Index}/{expData.Id}", 1);
+                    state.AddExitTransition().AddCondition(AnimatorConditionMode.Less, $"{ParameterNames.Internal.Expression.ConditionPrefix}{expData.Id}", 1);
                     state.AddExitTransition().AddCondition(AnimatorConditionMode.Greater, ParameterNames.Expression.Pattern, expData.PatternIndex);
                     state.AddExitTransition().AddCondition(AnimatorConditionMode.Less, ParameterNames.Expression.Pattern, expData.PatternIndex);
 
                     for (int i2 = i - 1; i2 >= 1; i2--)
                     {
-                        t.AddCondition(AnimatorConditionMode.Less, $"{ParameterNames.Expression.Index}/{array[i2].Id}", 1);
+                        t.AddCondition(AnimatorConditionMode.Less, $"{ParameterNames.Internal.Expression.ConditionPrefix}{array[i2].Id}", 1);
 
-                        state.AddExitTransition().AddCondition(AnimatorConditionMode.Greater, $"{ParameterNames.Expression.Index}/{array[i2].Id}", 0);
+                        state.AddExitTransition().AddCondition(AnimatorConditionMode.Greater, $"{ParameterNames.Internal.Expression.ConditionPrefix}{array[i2].Id}", 0);
                     }
                 }
 
@@ -235,42 +234,13 @@ internal static class ExpressionControllerGenerator
             var t = stateMachine.AddAnyStateTransition(state).WithDuration(defaultDuration);
             t.AddCondition(AnimatorConditionMode.Equals, ParameterNames.Expression.Index, expressionData.Index);
 
-            state.Motion = expression.MakeAnimationClip(context);
-            //defaultState.Motion ??= state.Motion;
-            state.MotionTime = expression.MotionTime;
+            state.Motion = expression.ToMotion(context);
 
             var tr = state.AddTrackingControl();
             //tr.Eyes = TrackingType.Animation;
             tr.Mouth = expression.LipSync ? TrackingType.Tracking : TrackingType.Animation;
             tr.Eyes = expression.EyeTracking ? TrackingType.Tracking : TrackingType.Animation;
         }
-    }
-
-    private static void GenerateBlinkController(BuildContext context, AnimatorControllerBuilder animatorController)
-    {
-        var modEmo = context.GetModEmoContext().Root;
-        var expression = modEmo.GetBlinkExpression();
-        if (expression is null)
-            return;
-
-        animatorController.Parameters.AddFloat(ParameterNames.Blink.Value, 1);
-        animatorController.Parameters.AddFloat(ParameterNames.Blink.Sync, 1);
-
-        var layer = animatorController.AddLayer("[ModEmo] Blink");
-        var stateMachine = layer.StateMachine;
-
-        var off = stateMachine.AddState("OFF");
-        off.Motion = context.GetData().BlankClip;
-
-        var on = stateMachine.AddState("ON");
-        on.Motion = expression.MakeAnimationClip(context, writeDefaultValues: false, writeBlink: false);
-
-        off.AddTransition(on)
-            .AddCondition(AnimatorConditionMode.Greater, ParameterNames.Blink.Value, 1 - Epsilon)
-            .AddCondition(AnimatorConditionMode.Greater, ParameterNames.Blink.Sync, 1 - Epsilon);
-
-        on.AddTransition(off).AddCondition(AnimatorConditionMode.Less, ParameterNames.Blink.Value, 1);
-        on.AddTransition(off).AddCondition(AnimatorConditionMode.Less, ParameterNames.Blink.Sync, 1);
     }
 
     private static void GenerateMouthMorphCancellar(BuildContext context, AnimatorControllerBuilder animatorController)
@@ -280,6 +250,8 @@ internal static class ExpressionControllerGenerator
         var modEmo = context.GetModEmoContext().Root;
         if (modEmo.MouthMorphCanceller is not { } cancellar)
             return;
+
+        var faceInfo = context.GetData().FaceInfo;
 
         var blendTree = new OneDirectionBlendTreeBuilder()
         {
@@ -299,11 +271,19 @@ internal static class ExpressionControllerGenerator
         voiceSwitch.BlendParameter = "Voice";
         voiceSwitch.Append(disable, threshold: 0);
 
-        var enable = voiceSwitch.AddAnimationClip("Enable").WithThreshold(float.Epsilon).Motion;
+        var enable = voiceSwitch.AddAnimationClip("Enable")
+            .WithThreshold(Epsilon * 2)
+            .Motion;
 
-        foreach (var blendShape in cancellar.GetBlendShapes())
+
+        foreach (var blendShape in cancellar.GetOwnedComponents<IBlendshapeWriterComponent>().SelectMany(x => x.GetUsedBlendshapeNames()))
         {
-            var name = $"{ParameterNames.Internal.BlendShapes.Prefix}{blendShape.Name}/Enable";
+            if (!faceInfo.BlendshapeMap.TryGetValue(blendShape, out var info) || !info.UsageInfo.AllowControl)
+                continue;
+
+            info.UsageInfo.UseEnableGate = true;
+
+            var name = $"{ParameterNames.Internal.BlendShapes.Prefix}{blendShape}/Enable";
             disable.AddAnimatedParameter(name, 0, 1);
             enable.AddAnimatedParameter(name, 0, 0);
         }

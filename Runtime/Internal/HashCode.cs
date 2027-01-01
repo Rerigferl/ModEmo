@@ -301,6 +301,12 @@ public struct DeterministicHashCode
         Add(value?.GetHashCode() ?? 0);
     }
 
+    public void Add(string value)
+        => Add(value.AsSpan());
+
+    public void Add(ReadOnlySpan<char> value) 
+        => Add((int)Numeira.FarmHash.Hash32(MemoryMarshal.AsBytes(value)));
+
     public void Add<T>(T value, IEqualityComparer<T>? comparer)
     {
         Add(value is null ? 0 : (comparer?.GetHashCode(value) ?? value.GetHashCode()));

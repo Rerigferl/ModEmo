@@ -3,21 +3,20 @@
     [AddComponentMenu(ComponentMenuPrefix + "Mouth Morph Canceller")]
     internal sealed class ModEmoMouthMorphCanceller : ModEmoTagComponent, IModEmoMouthMorphCanceller
     {
-        public IModEmoBlendShapeProvider[] Children => this.GetComponentsInDirectChildren<IModEmoBlendShapeProvider>(true);
-
         protected override void CalculateContentHash(ref HashCode hashCode)
         {
-            foreach (var x in Children)
+            foreach(var x in this.GetOwnedComponents())
             {
-                x.CalculateContentHash(ref hashCode);
+                foreach (var y in x.GetUsedBlendshapeNames())
+                {
+                    hashCode.Add(y);
+                }
             }
         }
 
-        public IEnumerable<BlendShape> GetBlendShapes() => this.GetComponentsInDirectChildren<IModEmoBlendShapeProvider>(includeSelf: true).SelectMany(x => x.GetBlendShapes());
-
     }
 
-    internal interface IModEmoMouthMorphCanceller : IModEmoBlendShapeProvider
+    internal interface IModEmoMouthMorphCanceller : IOwnerComponent<IBlendshapeWriterComponent>
     { }
 
 #if UNITY_EDITOR

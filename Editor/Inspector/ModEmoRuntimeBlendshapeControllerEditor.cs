@@ -47,9 +47,9 @@ internal sealed class ModEmoRuntimeBlendshapeControllerEditor : Editor
 
         foreach(var expression in root.ExportExpressions().SelectMany(x => x))
         {
-            foreach(var x in expression.Component.GetComponentsInDirectChildren<IModEmoBlendShapeProvider>(includeSelf: true))
+            foreach(var x in expression.Component.GetComponentsInDirectChildren<IModEmoBlendshapeConsumer>(includeSelf: true))
             {
-                foreach(var y in x.GetBlendShapes())
+                foreach(var y in x.GetUsedBlendshapes())
                 {
                     items.Add(y.Name);
                 }
@@ -75,9 +75,9 @@ internal sealed class ModEmoRuntimeBlendshapeControllerEditor : Editor
             }
         }
 
-        foreach (var x in target.Component.GetComponentsInDirectChildren<IModEmoBlendShapeProvider>(includeSelf: true))
+        foreach (var x in target.Component.GetComponentsInDirectChildren<IModEmoBlendshapeConsumer>(includeSelf: true))
         {
-            foreach (var blendShape in x.GetBlendShapes())
+            foreach (var blendShape in x.GetUsedBlendshapes())
             {
                 items.Add(blendShape.Name);
             }

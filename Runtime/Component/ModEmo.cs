@@ -1,10 +1,10 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 using nadena.dev.modular_avatar.core;
 
 namespace Numeira
 {
     [AddComponentMenu("ModEmo/ModEmo")]
-    internal sealed class ModEmo : ModEmoTagComponent
+    internal sealed class ModEmo : ModEmoTagComponent, IOwnerComponent<IModEmoExpressionPattern>, ISubComponentOrder
     {
         public ModEmoSettings Settings = new();
 
@@ -18,6 +18,8 @@ namespace Numeira
         public IModEmoMouthMorphCanceller? MouthMorphCanceller => this.GetComponentInDirectChildren<IModEmoMouthMorphCanceller>();
 
         public IModEmoRuntimeBlendshapeController? RuntimeBlendshapeController => this.GetComponentInDirectChildren<IModEmoRuntimeBlendshapeController>(includeSelf: true);
+
+        SubComponentOrder ISubComponentOrder.SubComponentOrder => SubComponentOrder.Ascending;
 
         private sealed class ExpressionGroups : IEnumerable<ExpressionGroup>
         {
@@ -34,7 +36,7 @@ namespace Numeira
                 {
                     if (!x.activeInHierarchy)
                         continue;
-                    if (x.GetComponent<IModEmoExpressionPattern>() != null)
+                    if (x.GetCachedComponent<IModEmoExpressionPattern>() != null)
                         yield return new(x);
                 }
             }
@@ -69,7 +71,7 @@ namespace Numeira
 
         protected override void CalculateContentHash(ref HashCode hashCode)
         {
-            foreach (var x in this.GetComponentsInDirectChildren<IModEmoExpressionPattern>())
+            foreach (var x in this.GetOwnedComponents())
             {
                 x.CalculateContentHash(ref hashCode);
             }
@@ -89,10 +91,6 @@ namespace Numeira
         public float DefaultTransitionDuration = 0.1f;
 
         public string DefaultGroupName = "Uncategorized";
-
-        public MarkerBlendShapeDetectMode MarkerDetectMode = MarkerBlendShapeDetectMode.ByVertex;
-        public float MarkerBlendshapeThreshold = 5e-08f;
-        public int MarkerBlendshapeVertexCountThreshold = 3;
 
         [ExpressionSelector]
         public AvatarObjectReference PreviewExpression = new();
@@ -118,9 +116,4 @@ namespace Numeira
         }
 
     }
-}
-public enum MarkerBlendShapeDetectMode
-{
-    ByName,
-    ByVertex,
 }

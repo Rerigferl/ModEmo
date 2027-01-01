@@ -2,6 +2,8 @@
 
 internal static partial class ModEmoConstants
 {
+    public const float Epsilon = 0.005f;
+
     public abstract partial class Parameters
     {
         public const string Prefix = "ME/";
@@ -28,6 +30,18 @@ internal static partial class ModEmoConstants
             public const string Prefix = $"{Parameters.Prefix}Blink/";
             public const string Value = $"{Prefix}Value";
             public const string Sync = $"{Prefix}Sync";
+            public const string Timer = $"{Prefix}Timer";
+        }
+
+        public static class FaceTracking
+        {
+            public const string LeftEyeClose = $"v2/EyeClosedLeft";
+            public const string RightEyeClose = $"v2/EyeClosedRight";
+            public const string LeftEyeX = $"v2/EyeLeftX";
+            public const string LeftEyeY = $"v2/EyeLeftY";
+            public const string RightEyeX = $"v2/EyeRightX";
+            public const string RightEyeY = $"v2/EyeRightY";
+            public const string EyeClosed = $"v2/EyeClosed";
         }
 
         public static class Internal
@@ -36,6 +50,12 @@ internal static partial class ModEmoConstants
 
             public const string One = $"{Prefix}One";
             public const string SmoothAmount = $"{Prefix}SmoothAmount";
+
+            public static class Expression
+            {
+                public const string Prefix = $"{Internal.Prefix}Expression/";
+                public const string ConditionPrefix = $"{Prefix}Condition/";
+            }
 
             public static class BlendShapes
             {
